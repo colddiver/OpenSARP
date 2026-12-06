@@ -260,6 +260,17 @@ final class AppModel {
             centerOnTargets()
         }
         #if DEBUG
+        // App Store screenshots: `-StoreDemo YES -StoreScreen <name>` (see StoreDemo).
+        if StoreDemo.isOn {
+            options = StoreDemo.options
+            scenario = StoreDemo.scenario()
+            dirty = false
+            centerOnTargets()
+            manager = StoreDemo.manager
+            selectedTargetID = scenario?.targets.last?.id
+            selectedSRUID = scenario?.srus.first?.id
+            return
+        }
         // UI testing: `-openManager Targets` opens a manager panel at launch.
         if let m = UserDefaults.standard.string(forKey: "openManager").flatMap(Manager.init(rawValue:)) {
             manager = m
@@ -278,6 +289,9 @@ final class AppModel {
     }
 
     private func saveOptions() {
+        #if DEBUG
+        if StoreDemo.isOn { return }   // the demo leaves the saved options alone
+        #endif
         if let d = try? JSONEncoder().encode(options) { UserDefaults.standard.set(d, forKey: "mapOptions") }
     }
 
@@ -313,6 +327,9 @@ final class AppModel {
     }
 
     func save() {
+        #if DEBUG
+        if StoreDemo.isOn { return }   // the demo scenario stays in memory
+        #endif
         guard var s = scenario else { return }
         s.modified = Date()
         do {
@@ -502,6 +519,9 @@ final class AppModel {
             self.updateMonteCarloFrames()
             self.schedulePOS()
             self.renderVersion += 1
+            #if DEBUG
+            if StoreDemo.isOn { self.centerOnTargets() }   // frame the cloud too
+            #endif
         }
     }
 

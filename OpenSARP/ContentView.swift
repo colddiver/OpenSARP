@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
-    @State private var columns: NavigationSplitViewVisibility = .all
+    @State private var columns: NavigationSplitViewVisibility = Self.initialColumns
     @State private var shareItem: ShareImage?
 
     var body: some View {
@@ -52,7 +52,20 @@ struct ContentView: View {
         .importConflictAlert(conflict: $model.pendingImport) { s, replace in
             model.importScenario(s, replace: replace, open: true)
         }
-        .onAppear { if model.scenario == nil { model.showCaseBrowser = !CaseStore.list().isEmpty } }
+        .onAppear {
+            #if DEBUG
+            if StoreDemo.isOn { return }
+            #endif
+            if model.scenario == nil { model.showCaseBrowser = !CaseStore.list().isEmpty }
+        }
+    }
+
+    private static var initialColumns: NavigationSplitViewVisibility {
+        #if DEBUG
+        // App Store screenshots: the manager screens give the map the sidebar's room.
+        if StoreDemo.isOn, StoreDemo.manager != nil { return .detailOnly }
+        #endif
+        return .all
     }
 
     private func promptBanner(_ text: String, continuous: Bool) -> some View {

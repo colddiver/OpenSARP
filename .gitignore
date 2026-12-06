@@ -59,7 +59,7 @@ Carthage/Build/
 
 fastlane/report.xml
 fastlane/Preview.html
-fastlane/screenshots/**/*.png
+# (screenshots are committed: app-store-kit uploads them from fastlane/screenshots/)
 fastlane/test_output
 
 # ---> Xcode
@@ -73,3 +73,10 @@ xcuserdata/
 DerivedData/
 build/
 *.tar
+# app-store-kit checkout (fetched by fastlane/store-kit at the pinned version)
+/.app-store-kit/
+# fastlane reports and temporary files
+/fastlane/report.xml
+/fastlane/Preview.html
+/fastlane/test_output/
+/fastlane/README.md

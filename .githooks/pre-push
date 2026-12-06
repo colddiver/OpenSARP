@@ -1,0 +1,15 @@
+#!/bin/sh
+# pre-push: the App Store listing must pass app-store-kit's offline check (no network, no Apple login).
+# Install in an app: copy to .githooks/pre-push (executable, committed) and run
+#   git config core.hooksPath .githooks
+# If the app already has a pre-push hook, add the block below to it.
+
+# --- app-store-kit ---
+if [ -x fastlane/store-kit ]; then
+  if ! fastlane/store-kit check; then
+    echo "pre-push: the App Store listing check failed (fastlane/store-kit check). Fix it, or run" >&2
+    echo "          fastlane/store-kit detect if the Xcode project changed on purpose." >&2
+    exit 1
+  fi
+fi
+# --- end app-store-kit ---

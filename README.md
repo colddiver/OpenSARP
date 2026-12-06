@@ -9,7 +9,9 @@ Guard. It adds a Monte Carlo drift model, open wind/current data, and NOAA vecto
 
 > Planning aid only. Not for navigation. Verify open data against on-scene observations.
 
-User guide: [Docs/](Docs/README.md), adapted from the CANSARP 5.0 User Manual.
+Project page: [www.colddiver.com/projects/opensarp](https://www.colddiver.com/projects/opensarp/).
+User guide: [Docs/](Docs/README.md), adapted from the CANSARP 5.0 User Manual, also on the web at
+[www.colddiver.com/projects/opensarp/user-guide](https://www.colddiver.com/projects/opensarp/user-guide/).
 
 ## What was ported from CANSARP 5
 
