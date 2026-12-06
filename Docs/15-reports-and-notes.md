@@ -73,7 +73,9 @@ of them.
 **Screen Shot** (the camera button in the toolbar) takes a picture of the map as shown,
 with its overlays, pins and wind and current streaks, but without the sidebar, panels or
 toolbars. The share sheet opens: choose **Save Image** to keep it in Photos, or send it
-straight to Mail, Messages, AirDrop or a printer.
+straight to Mail, Messages, AirDrop or a printer. The first time you choose **Save Image**,
+iPadOS asks whether OpenSARP may add photos to your library; the app can only add images,
+not see the ones already there.
 
 ## Copying a position
 

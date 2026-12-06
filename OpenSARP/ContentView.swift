@@ -181,15 +181,25 @@ struct StatusBar: View {
                 Text("No scenario loaded").foregroundStyle(.secondary)
             }
             Spacer()
-            if let p = model.pointerCoordinate {
-                Text(CoordFormat.point(p)).monospacedDigit().lineLimit(1).fixedSize()
-                    .accessibilityLabel("Pointer position \(CoordFormat.point(p))")
+            // Side by side when they fit; stacked in a narrow window (Slide Over, a third of the
+            // screen), where together they are wider than the window and would push the bar
+            // and the timeline above it off both edges.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) { pointerAndClock }
+                VStack(alignment: .trailing, spacing: 2) { pointerAndClock }
             }
-            if model.scenario != nil { ClockControl() }
         }
         .font(.callout)
         .padding(.horizontal, 14).padding(.vertical, 8)
         .background(.bar)
+    }
+
+    @ViewBuilder private var pointerAndClock: some View {
+        if let p = model.pointerCoordinate {
+            Text(CoordFormat.point(p)).monospacedDigit().lineLimit(1).fixedSize()
+                .accessibilityLabel("Pointer position \(CoordFormat.point(p))")
+        }
+        if model.scenario != nil { ClockControl() }
     }
 }
 

@@ -6,7 +6,7 @@ import SwiftUI
 /// Launched with `-StoreDemo YES`, the app opens an invented training scenario held in memory
 /// (never saved, the saved map options untouched), with hand-entered winds and currents and the
 /// Canadian Hydrographic Service's online ENC chart over the base map, as on the product page.
-/// Nothing else is fetched (no open data), and the app asks for no permission. `-StoreScreen <name>` opens the manager for that screenshot:
+/// Nothing else is fetched (no open data), and no permission is asked. `-StoreScreen <name>` opens the manager for that screenshot:
 /// `map` (no manager), `targets`, `srus`, `montecarlo`, `searches`.
 ///
 /// The case is fictional: the 30 ft sailboat SEA WREN, overdue on a day sail from Lunenburg to
