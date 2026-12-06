@@ -269,6 +269,7 @@ final class AppModel {
             manager = StoreDemo.manager
             selectedTargetID = scenario?.targets.last?.id
             selectedSRUID = scenario?.srus.first?.id
+            StoreDemo.openSheet(self)
             return
         }
         // UI testing: `-openManager Targets` opens a manager panel at launch.

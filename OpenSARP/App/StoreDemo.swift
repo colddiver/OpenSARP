@@ -1,5 +1,5 @@
 #if DEBUG
-import Foundation
+import SwiftUI
 
 /// Demo mode for the App Store screenshots (app-store-kit's screenshots lane), DEBUG builds only.
 ///
@@ -24,8 +24,31 @@ enum StoreDemo {
         case "montecarlo": .monteCarlo
         case "searches": .searches
         case "currents": .currents
+        case let name?: Manager.allCases.first { $0.rawValue.lowercased().replacingOccurrences(of: " ", with: "") == name }
         default: nil
         }
+    }
+
+    /// Layout checks: `-StoreScreen wizard|newcase|cases|report|goto` opens that sheet instead.
+    static func openSheet(_ model: AppModel) {
+        switch screen?.lowercased() {
+        case "wizard": model.showWizard = true
+        case "newcase": model.showNewCase = true
+        case "cases": model.showCaseBrowser = true
+        case "report": model.showReport = true
+        case "goto": model.showGoTo = true
+        default: break
+        }
+    }
+
+    /// Layout checks: `-LayoutSize 1376x1032` lays the app out in a window of that size in points
+    /// (landscape, Split View or a resized Stage Manager window; compact width under 700 points),
+    /// scaled down to fit the simulator's screen: the simulator has no rotate command. Sheets are
+    /// presented by the real window and keep its size.
+    static var layoutSize: CGSize? {
+        guard let v = UserDefaults.standard.string(forKey: "LayoutSize") else { return nil }
+        let p = v.split(separator: "x").compactMap { Double($0) }
+        return p.count == 2 ? CGSize(width: p[0], height: p[1]) : nil
     }
 
     static var options: MapOptions {
@@ -118,6 +141,27 @@ enum StoreDemo {
         No distress call. Wind NW 18 kn since the afternoon.
         """
         return s
+    }
+}
+
+extension View {
+    /// See `StoreDemo.layoutSize`.
+    @ViewBuilder func storeLayoutCheck() -> some View {
+        if let size = StoreDemo.layoutSize {
+            GeometryReader { geo in
+                let scale = min(1, geo.size.width / size.width, geo.size.height / size.height)
+                self.frame(width: size.width, height: size.height)
+                    .environment(\.horizontalSizeClass, size.width < 700 ? .compact : .regular)
+                    .environment(\.verticalSizeClass, size.height < 500 ? .compact : .regular)
+                    .clipped()
+                    .border(Color.red)
+                    .scaleEffect(scale, anchor: .topLeading)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            }
+            .background(Color.black)
+        } else {
+            self
+        }
     }
 }
 #endif

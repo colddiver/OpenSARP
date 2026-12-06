@@ -8,6 +8,9 @@ import SwiftUI
         WindowGroup {
             ContentView()
                 .environment(model)
+                #if DEBUG
+                .storeLayoutCheck()
+                #endif
                 .onOpenURL { url in
                     if CaseStore.isScenarioFile(url) { model.openExternal(url) } else { model.charts.importFile(url) }
                 }

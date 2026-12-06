@@ -3,18 +3,25 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @State private var columns: NavigationSplitViewVisibility = Self.initialColumns
+    /// In a compact-width window (Split View, a narrow Stage Manager window) the split view
+    /// collapses to one column: show the map, not the sidebar, whose entries are buttons and
+    /// would otherwise never lead to it.
+    @State private var compactColumn: NavigationSplitViewColumn = .detail
     @State private var shareItem: ShareImage?
 
     var body: some View {
         @Bindable var model = model
-        NavigationSplitView(columnVisibility: $columns) {
+        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 360)
         } detail: {
             ZStack(alignment: .top) {
+                // Not under the timeline and status bar: MapKit's Apple Maps logo and Legal link
+                // sit at the map's bottom edge and must stay visible.
                 MapCanvas(model: model)
-                    .ignoresSafeArea(edges: .bottom)
                 CalculationProgressBar(progress: model.monteCarloProgress, busy: model.isComputingMonteCarlo || model.isComputingPOS)
+                MapAttribution()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 VStack(spacing: 8) {
                     if case .pick(let t) = model.tool { promptBanner(t.prompt, continuous: t.isContinuous) }
                     if model.tool == .linearRuler { RulerBanner(linear: true) }
@@ -49,6 +56,8 @@ struct ContentView: View {
         .sheet(isPresented: $model.showReport) { ReportView() }
         .sheet(isPresented: $model.showWizard) { WizardView() }
         .sheet(item: $shareItem) { item in ShareSheet(items: [item.image]) }
+        // A manager chosen in the collapsed sidebar opens over the map.
+        .onChange(of: model.manager) { if model.manager != nil { compactColumn = .detail } }
         .importConflictAlert(conflict: $model.pendingImport) { s, replace in
             model.importScenario(s, replace: replace, open: true)
         }

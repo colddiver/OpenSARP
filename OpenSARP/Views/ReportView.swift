@@ -40,6 +40,7 @@ struct ReportView: View {
         let url = FileManager.default.temporaryDirectory
             .appending(path: CaseStore.safe("\(s.caseName)-\(s.name)") + ".pdf")
         let mapImage = includeMap ? model.snapshotProvider?() : nil
+        let mapCredits = Attribution.forMap(model, plain: true)
         let renderer = UIGraphicsPDFRenderer(bounds: page)
         let data = renderer.pdfData { ctx in
             var y: CGFloat = 0
@@ -69,7 +70,10 @@ struct ReportView: View {
                 let h = min(380, w * img.size.height / max(1, img.size.width))
                 ensure(h + 6)
                 img.draw(in: CGRect(x: margin, y: y, width: w, height: h))
-                y += h + 8
+                y += h + 4
+                // The snapshot leaves out the on-screen credits: print them under it.
+                for line in mapCredits { text(line, font: .systemFont(ofSize: 7), color: .darkGray, gap: 1) }
+                y += 4
             }
 
             heading("Targets")
@@ -152,8 +156,11 @@ struct ReportView: View {
                         text("\(name): \(obs.count) currents, \(obs.first!.time.zulu) – \(obs.last!.time.zulu)", font: .boldSystemFont(ofSize: 9))
                         for o in obs { text(row(o), font: .monospacedDigitSystemFont(ofSize: 8, weight: .regular), gap: 1) }
                     }
-                    if list.contains(where: { $0.isOpenData }) {
-                        text("Includes gridded open data from Open-Meteo (CC BY 4.0).", font: .systemFont(ofSize: 8), color: .darkGray)
+                    if Attribution.usesOpenMeteo(list) {
+                        text("Includes gridded open data. " + Attribution.openMeteoPlain, font: .systemFont(ofSize: 8), color: .darkGray)
+                    }
+                    if Attribution.usesECCC(list) {
+                        text(Attribution.ecccPlain, font: .systemFont(ofSize: 8), color: .darkGray)
                     }
                 }
             }

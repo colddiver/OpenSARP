@@ -58,14 +58,15 @@ struct ObservationManagerView: View {
                 }
                 if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
             } header: { Text("Open data") } footer: {
-                Text((kind == .wind
+                Text(LocalizedStringKey((kind == .wind
                      ? "Hourly 10 m winds from Open-Meteo"
                      : currentNote)
                     + " for the whole timeline (LKP to the end of the time slider). "
                     + (followDrift
                        ? "The area starts around the targets and grows, pass by pass, until it covers where the drift and its probable error go; points are about 6 NM apart. Fetch both together so each pass uses the new winds and currents."
                        : "Sampled on a fixed square grid around the targets.")
-                    + " Data © Open-Meteo, CC BY 4.0. Check against on-scene observations.")
+                    + " Check against on-scene observations.\n\n" + Attribution.openMeteo + ". " + Attribution.openMeteoChanges
+                    + (kind == .current && currentSource == .ciopsEast ? "\n\n" + Attribution.eccc + "." : "")))
             }
 
             Section {
@@ -248,7 +249,7 @@ struct ObservationManagerView: View {
     private var currentNote: String {
         switch currentSource {
         case .ciopsEast:
-            "Hourly 0.5 m currents with tides from ECCC's CIOPS-East (2 km; Gulf of St. Lawrence to the Gulf of Maine), where and when GeoMet has them (about the last day and 48 h ahead), Open-Meteo (wave drift removed) for other hours. Data: Environment and Climate Change Canada; not an official product. Needs \"Follow the drift\"."
+            "Hourly 0.5 m currents with tides from ECCC's CIOPS-East (2 km; Gulf of St. Lawrence to the Gulf of Maine), where and when GeoMet has them (about the last day and 48 h ahead), Open-Meteo (wave drift removed) for other hours. Not an official ECCC product. Needs \"Follow the drift\"."
         case .openMeteo:
             "Hourly surface currents from the Open-Meteo Marine API (Mercator SMOC, 8 km: tides and wave (Stokes) drift included; leeway coefficients are classically measured without wave drift)"
         case .openMeteoNoWaves:
@@ -797,12 +798,12 @@ struct ChartsManagerView: View {
             Section {
                 Toggle("NOAA ENC chart display (online)", isOn: $model.options.showNOAAOnline)
             } footer: {
-                Text("NOAA's ENC Chart Display Service renders official US vector charts with S-52 symbology. Requires a network connection; US waters only.")
+                Text("NOAA's ENC Chart Display Service (NOAA Office of Coast Survey) renders official US vector charts with S-52 symbology. Requires a network connection; US waters only. Not for navigation.")
             }
             Section {
                 Toggle("CHS ENC chart display (online)", isOn: $model.options.showCHSOnline)
             } footer: {
-                Text("The Canadian Hydrographic Service's ENC Maritime Chart Service renders Canadian vector charts with S-52 symbology. Requires a network connection; Canadian waters only. Not for navigation. Contains information licensed under the Open Government Licence – Canada.")
+                Text("The Canadian Hydrographic Service's ENC Maritime Chart Service renders Canadian vector charts with S-52 symbology. Requires a network connection; Canadian waters only. Not for navigation. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).")
             }
             Section {
                 LabeledContent("Cached online chart tiles") {
