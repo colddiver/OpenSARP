@@ -22,6 +22,7 @@ import SwiftUI
                 Button("Load Scenario…") { model.showCaseBrowser = true }.keyboardShortcut("o")
                 Button("Save Scenario") { model.save() }.keyboardShortcut("s").disabled(model.scenario == nil)
                 Button("Reload Scenario") { model.reload() }.disabled(model.scenario == nil)
+                Button("Close Scenario") { model.closeScenario() }.disabled(model.scenario == nil)
                 Divider()
                 Button("Print Case…") { model.showReport = true }.keyboardShortcut("p").disabled(model.scenario == nil)
             }

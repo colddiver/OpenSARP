@@ -5,12 +5,12 @@ import SwiftUI
 ///
 /// Launched with `-StoreDemo YES`, the app opens an invented training scenario held in memory
 /// (never saved, the saved map options untouched), with hand-entered winds and currents and the
-/// Canadian Hydrographic Service's online ENC chart over the base map, as on the product page.
+/// NOAA's online ENC chart (public domain) over the base map.
 /// Nothing else is fetched (no open data), and no permission is asked. `-StoreScreen <name>` opens the manager for that screenshot:
 /// `map` (no manager), `targets`, `srus`, `montecarlo`, `searches`.
 ///
-/// The case is fictional: the 30 ft sailboat SEA WREN, overdue on a day sail from Lunenburg to
-/// Halifax along the South Shore of Nova Scotia. Fixed IDs keep the Monte Carlo ensemble (seeded
+/// The case is fictional: the 30 ft sailboat SEA WREN, overdue on a day sail from Port
+/// Renfrew to Bamfield along the west coast of Vancouver Island, which NOAA's charts cover. Fixed IDs keep the Monte Carlo ensemble (seeded
 /// per target ID) the same on every launch.
 enum StoreDemo {
     static var isOn: Bool { UserDefaults.standard.bool(forKey: "StoreDemo") }
@@ -53,8 +53,8 @@ enum StoreDemo {
 
     static var options: MapOptions {
         var o = MapOptions()
-        o.showNOAAOnline = false
-        o.showCHSOnline = true
+        o.showNOAAOnline = true
+        o.showCHSOnline = false
         o.mapStyle = .standard
         return o
     }
@@ -74,25 +74,25 @@ enum StoreDemo {
     }
 
     static func scenario() -> Scenario {
-        var s = Scenario(caseName: "2026-Sea Wren", name: "Plan 1", clock: t(15, 0))
+        var s = Scenario(caseName: "2026-Sea Wren", name: "Plan 1", clock: t(15, 2))
         s.id = id(1)
         s.isTraining = true
         s.controller = "Training SMC"
-        s.created = t(14, 22)
-        s.modified = t(14, 23, 40)
+        s.created = t(15, 0)
+        s.modified = t(15, 1, 40)
         s.settings.visibilityNM = 8
         s.settings.seaStateFeet = 4
         s.settings.driftModel = .both
         s.settings.monteCarlo.particles = 2500
 
-        // Intended route at 6 kn: off Lunenburg Bay, south of Aspotogan, off Sambro.
-        let route = [p(44, 19.0, 64, 13.0), p(44, 22.0, 63, 58.0), p(44, 24.5, 63, 34.0)]
+        // Intended route at 6 kn: off Port Renfrew, off Carmanah Point, off Pachena Point.
+        let route = [p(48, 31.0, 124, 30.0), p(48, 34.5, 124, 48.0), p(48, 41.0, 125, 8.0)]
         s.waypoints.points = route
-        s.waypoints.startTime = t(14, 13)
+        s.waypoints.startTime = t(14, 15)
         s.waypoints.speedKnots = 6
         s.waypoints.fixErrorNM = 0.5
         s.waypoints.drErrorNM = 0
-        let times = s.waypoints.times(start: t(14, 13))
+        let times = s.waypoints.times(start: t(14, 15))
 
         let colors = ["red", "orange", "purple"]
         for (i, (pos, time)) in zip(route, times).enumerated() {
@@ -104,41 +104,42 @@ enum StoreDemo {
             s.targets.append(target)
         }
 
+        // The Port Renfrew marker sits just north of the village, clear of the base map's own label.
         s.markers = [
-            Marker(id: id(20), label: "LUNENBRG", symbol: "house.fill", color: "gray", position: p(44, 22.5, 64, 18.5)),
-            Marker(id: id(21), label: "SAMBRO", symbol: "lightbulb.fill", color: "gray", position: p(44, 26.2, 63, 33.8)),
+            Marker(id: id(20), label: "RENFREW", symbol: "house.fill", color: "gray", position: p(48, 35.8, 124, 24.0)),
+            Marker(id: id(21), label: "PACHENA", symbol: "lightbulb.fill", color: "gray", position: p(48, 43.3, 125, 5.8)),
         ]
 
-        // Hand-entered estimates, held for 24 h either side: NW wind behind a front, and the
-        // southwestward coastal current.
+        // Hand-entered estimates, held for 24 h either side: an easterly outflow wind from
+        // the Strait of Juan de Fuca, and the westward surface outflow.
         s.winds = [
-            EnvObservation(id: id(30), station: "Average", position: p(44, 24.0, 63, 55.0), time: t(14, 18),
-                           speedKnots: 18, directionDeg: 320, timeRangeHours: 24),
+            EnvObservation(id: id(30), station: "Average", position: p(48, 22.0, 125, 12.0), time: t(14, 20),
+                           speedKnots: 18, directionDeg: 70, timeRangeHours: 24),
         ]
         s.currents = [
-            EnvObservation(id: id(40), station: "Lunenburg", position: p(44, 16.0, 64, 10.0), time: t(14, 18),
-                           speedKnots: 0.4, directionDeg: 235, rangeNM: 20, timeRangeHours: 24),
-            EnvObservation(id: id(41), station: "Aspotogan", position: p(44, 19.0, 63, 55.0), time: t(14, 18),
-                           speedKnots: 0.5, directionDeg: 245, rangeNM: 20, timeRangeHours: 24),
-            EnvObservation(id: id(42), station: "Sambro", position: p(44, 21.0, 63, 36.0), time: t(14, 18),
-                           speedKnots: 0.6, directionDeg: 240, rangeNM: 20, timeRangeHours: 24),
+            EnvObservation(id: id(40), station: "Renfrew", position: p(48, 29.0, 124, 34.0), time: t(14, 20),
+                           speedKnots: 0.6, directionDeg: 285, rangeNM: 20, timeRangeHours: 24),
+            EnvObservation(id: id(41), station: "Carmanah", position: p(48, 32.0, 124, 53.0), time: t(14, 20),
+                           speedKnots: 0.5, directionDeg: 290, rangeNM: 20, timeRangeHours: 24),
+            EnvObservation(id: id(42), station: "Pachena", position: p(48, 38.0, 125, 12.0), time: t(14, 20),
+                           speedKnots: 0.4, directionDeg: 300, rangeNM: 20, timeRangeHours: 24),
         ]
 
         // A vessel on the eastern half of the route and an aircraft over the western half.
         var vessel = SRU(id: id(50), name: "RESCUE 1", color: "blue", sruType: 16, searchTarget: 18, speedKnots: 12,
                          navErrorNM: 0.1, enduranceHours: 6,
-                         pattern: SearchPattern(csp: p(44, 17.0, 63, 44.0), trackBearing: 75))
-        vessel.searchStart = t(15, 0)
+                         pattern: SearchPattern(csp: p(48, 38.5, 125, 6.0), trackBearing: 120))
+        vessel.searchStart = t(15, 2)
         var aircraft = SRU(id: id(51), name: "RESCUE 2", color: "green", sruType: 3, searchTarget: 18, speedKnots: 140,
                            navErrorNM: 0.5, enduranceHours: 0.75, safetyFactor: 0.85,
-                           pattern: SearchPattern(csp: p(44, 15.0, 64, 23.0), trackBearing: 70))
-        aircraft.searchStart = t(15, 0)
+                           pattern: SearchPattern(csp: p(48, 47.0, 125, 27.0), trackBearing: 120))
+        aircraft.searchStart = t(15, 2)
         s.srus = [vessel, aircraft]
 
         s.notes = """
-        Training exercise (fictional). SEA WREN, 30 ft sailboat, 2 POB, departed Lunenburg 14/1300Z \
-        for Halifax at about 6 kn, expected 14/2000Z. Reported overdue by family at 14/2200Z. \
-        No distress call. Wind NW 18 kn since the afternoon.
+        Training exercise (fictional). SEA WREN, 30 ft sailboat, 2 POB, departed Port Renfrew 14/1500Z \
+        for Bamfield at about 6 kn, expected 14/2100Z. Reported overdue by family at 15/0000Z. \
+        No distress call. Wind ENE 18 kn since midday.
         """
         return s
     }

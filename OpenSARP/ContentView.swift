@@ -160,7 +160,9 @@ struct MapToolbar: ToolbarContent {
                 Button { model.tool = .radialRuler } label: { Label("Variable Range Ruler", systemImage: "circle.dashed") }
             } label: { Label("Rulers", systemImage: "ruler") }
             Button {
-                if let img = model.snapshotProvider?() { share(ShareImage(image: img)) }
+                if let img = model.snapshotProvider?() {
+                    share(ShareImage(image: Attribution.credited(img, Attribution.forMap(model, plain: true))))
+                }
             } label: { Label("Screen Shot", systemImage: "camera") }
             Button { model.showReport = true } label: { Label("Print Case", systemImage: "printer") }
                 .disabled(model.scenario == nil)
@@ -219,7 +221,7 @@ struct ClockControl: View {
             .popover(isPresented: $editing) {
                 Form {
                     if model.scenario != nil {
-                        ZuluDatePicker(title: "Scenario clock (GMT)", date: Binding(get: { model.scenario!.clock }, set: { model.scenario!.clock = $0 }))
+                        ZuluDatePicker(title: "Scenario clock (GMT)", date: Binding(get: { model.openScenario.clock }, set: { model.openScenario.clock = $0 }))
                     }
                     Picker("Arrow increment", selection: $model.clockIncrementMinutes) {
                         Text("15 min").tag(15.0); Text("30 min").tag(30.0); Text("1 hour").tag(60.0)

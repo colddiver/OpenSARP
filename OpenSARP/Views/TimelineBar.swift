@@ -77,8 +77,8 @@ struct TimelineBar: View {
     }
 
     private func setClock(_ t: Date) {
-        guard model.scenario != nil, model.scenario!.clock != t else { return }
-        model.scenario!.clock = t
+        guard model.scenario != nil, model.openScenario.clock != t else { return }
+        model.openScenario.clock = t
     }
 
     /// Time since the LKP of the selected (or first active) target.

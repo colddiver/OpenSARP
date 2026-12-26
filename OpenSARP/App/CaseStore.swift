@@ -90,7 +90,10 @@ enum CaseStore {
     }
 
     static func exists(_ s: Scenario) -> Bool {
-        FileManager.default.fileExists(atPath: url(for: s).path(percentEncoded: false))
+        let u = url(for: s)
+        // A legacy file counts too: it is renamed to this name when the cases are listed.
+        return [u, u.deletingPathExtension().appendingPathExtension(legacyFileExtension)]
+            .contains { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
     }
 
     /// The scenario renamed "<name> (2)", "<name> (3)"… to the first name not saved in its case.

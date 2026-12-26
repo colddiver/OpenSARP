@@ -12,7 +12,10 @@ wizard and forgets the answers.
 
 | Field | Notes |
 |---|---|
-| **Case name** | Required before **Next** is available. The current year is put in front of it (for example `0123` becomes `2026-0123`) unless the name already starts with the year. |
+| **Case name** | Required before **Next** is available. The current year is put in front of it (for example `0123` becomes `2026-0123`) unless the name already starts with the year. If that case already has a "Scenario 1", a message says so and **Next** stays unavailable until you change the name. |
+
+If a scenario is open, **Next** saves and closes it, so that the map is clear when you pick
+the LKP. Cancelling the wizard after that does not reopen it; use **Load Scenario**.
 
 The wizard always creates a new case containing one scenario, named "Scenario 1". To add a
 scenario to an existing case, use **New Case / Scenario** instead (see

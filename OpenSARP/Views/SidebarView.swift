@@ -13,6 +13,8 @@ struct SidebarView: View {
                 Button { model.showCaseBrowser = true } label: { Label("Load Scenario", systemImage: "folder") }
                 Button { model.save() } label: { Label("Save Scenario", systemImage: "square.and.arrow.down") }
                     .disabled(model.scenario == nil)
+                Button { model.closeScenario() } label: { Label("Close Scenario", systemImage: "xmark.square") }
+                    .disabled(model.scenario == nil)
                 if let e = model.lastSaveError { Text(e).font(.caption).foregroundStyle(.red) }
             }
 
@@ -106,7 +108,7 @@ struct SidebarView: View {
     }
 
     private func settings<T>(_ kp: WritableKeyPath<ScenarioSettings, T>) -> Binding<T> {
-        Binding(get: { model.scenario!.settings[keyPath: kp] }, set: { model.scenario!.settings[keyPath: kp] = $0 })
+        Binding(get: { model.openScenario.settings[keyPath: kp] }, set: { model.openScenario.settings[keyPath: kp] = $0 })
     }
 
     private func forceToggle(_ title: String, _ kp: WritableKeyPath<ScenarioSettings, Bool>, _ status: ForceAvailability) -> some View {

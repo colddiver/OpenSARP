@@ -153,7 +153,18 @@ enum MapBase: String, Codable, CaseIterable, Identifiable {
 @Observable
 final class AppModel {
     var scenario: Scenario? {
-        didSet { scenarioChanged(from: oldValue) }
+        didSet {
+            if scenario == nil, let oldValue { lastOpenScenario = oldValue }
+            scenarioChanged(from: oldValue)
+        }
+    }
+    @ObservationIgnored private var lastOpenScenario: Scenario?
+    /// The open scenario, for views shown only while there is one. As it closes, SwiftUI can still
+    /// read their bindings (they get the scenario just closed) or commit a text field being edited
+    /// (ignored: it must not reopen the scenario).
+    var openScenario: Scenario {
+        get { scenario ?? lastOpenScenario ?? Scenario(caseName: "", name: "") }
+        set { if scenario != nil { scenario = newValue } }
     }
     private(set) var drift: [UUID: DriftResult] = [:]
     private(set) var monteCarlo: [UUID: MonteCarloEngine.Result] = [:]
@@ -298,9 +309,23 @@ final class AppModel {
 
     // MARK: Scenario lifecycle
 
-    func newScenario(caseName: String, scenarioName: String, training: Bool, copyCurrent: Bool) {
+    /// The case name with the current year in front, unless it already starts with it.
+    static func fullCaseName(_ name: String) -> String {
         let year = Calendar.utc.component(.year, from: Date())
-        let cname = caseName.hasPrefix("\(year)") ? caseName : "\(year)-\(caseName)"
+        return name.hasPrefix("\(year)") ? name : "\(year)-\(name)"
+    }
+
+    /// Whether `newScenario` with these names would overwrite a saved scenario.
+    static func isNameTaken(caseName: String, scenarioName: String) -> Bool {
+        CaseStore.exists(Scenario(caseName: fullCaseName(caseName), name: scenarioName))
+    }
+
+    /// Creates a scenario and opens it in place of the open one, which is saved first. Returns
+    /// false, leaving the open one, if that could not be saved.
+    @discardableResult
+    func newScenario(caseName: String, scenarioName: String, training: Bool, copyCurrent: Bool) -> Bool {
+        guard saveBeforeLeaving() else { return false }
+        let cname = Self.fullCaseName(caseName)
         var s: Scenario
         if copyCurrent, var cur = scenario {
             cur.id = UUID()
@@ -314,9 +339,52 @@ final class AppModel {
         s.isTraining = training
         scenario = s
         save()
+        return true
     }
 
+    /// Saves edits autosave has not written yet, before another scenario replaces the open one.
+    /// Returns false if they could not be saved.
+    private func saveBeforeLeaving() -> Bool {
+        guard scenario != nil, dirty else { return true }
+        #if DEBUG
+        if StoreDemo.isOn { return true }   // the demo scenario is never saved
+        #endif
+        save()
+        return !dirty
+    }
+
+    /// Saves and closes the open scenario, leaving none open. Returns false, leaving it open, if
+    /// it could not be saved.
+    @discardableResult
+    func closeScenario() -> Bool {
+        guard scenario != nil else { return true }
+        guard saveBeforeLeaving() else { return false }
+        clearScenario()
+        return true
+    }
+
+    private func clearScenario() {
+        saveTask?.cancel()
+        // The chart and view managers work without a scenario.
+        if let m = manager, m != .charts, m != .views { manager = nil }
+        tool = .pan
+        dragInfo = nil
+        selectedTargetID = nil; selectedSRUID = nil; selectedMarkerID = nil
+        selectedObservationID = nil; selectedSearchID = nil
+        scenario = nil
+        dirty = false
+        if timelineExtraHours != 0 { timelineExtraHours = 0 }
+        UserDefaults.standard.removeObject(forKey: "lastScenarioPath")
+    }
+
+    /// Opens a saved scenario in place of the open one, which is saved first.
     func open(_ url: URL) {
+        guard saveBeforeLeaving() else { return }
+        load(url)
+    }
+
+    /// Opens a saved scenario, dropping any unsaved edits to the open one.
+    private func load(_ url: URL) {
         do {
             scenario = try CaseStore.load(url)
             dirty = false
@@ -345,17 +413,14 @@ final class AppModel {
 
     func reload() {
         guard let s = scenario else { return }
-        open(CaseStore.url(for: s))
+        load(CaseStore.url(for: s))
     }
 
     /// Deletes a saved scenario. Deleting the open one closes it first, so autosave doesn't
     /// write it back.
     func deleteScenario(at url: URL) {
         if let s = scenario, CaseStore.url(for: s).standardizedFileURL == url.standardizedFileURL {
-            saveTask?.cancel()
-            scenario = nil
-            dirty = false
-            UserDefaults.standard.removeObject(forKey: "lastScenarioPath")
+            clearScenario()
         }
         CaseStore.delete(url)
     }
@@ -390,7 +455,8 @@ final class AppModel {
         do {
             if isOpen { saveTask?.cancel() }
             try CaseStore.save(s)
-            if openIt || isOpen { open(url) }
+            // Replacing the open scenario: its unsaved edits must not overwrite the import.
+            if isOpen { load(url) } else if openIt { open(url) }
         } catch {
             lastSaveError = "Could not import scenario: \(error.localizedDescription)"
         }
@@ -649,6 +715,8 @@ final class AppModel {
                 }
             }
         }
+        // Closed, or another scenario opened, while the data was downloading.
+        guard scenario?.id == s.id else { return "The scenario was closed before the data arrived: nothing was loaded." }
         scenario = s
         let parts = [windModel == nil ? nil : "\(winds.count) wind", currents ? "\(curr.count) current" : nil].compactMap { $0 }
         if winds.isEmpty && curr.isEmpty {
@@ -681,6 +749,17 @@ final class AppModel {
     }
 
     private func apply(pick: PickTarget, _ p: GeoPoint) {
+        // These two work with no scenario open (the wizard has not created its own yet).
+        switch pick {
+        case .wizardLKP:
+            wizard.lkp = p
+            showWizard = true
+            return
+        case .goTo:
+            go(to: p)
+            return
+        default: break
+        }
         guard scenario != nil else { return }
         switch pick {
         case .targetPosition(let id): updateTarget(id) { $0.position = p }
@@ -700,14 +779,11 @@ final class AppModel {
         case .waypoints: scenario!.waypoints.points.append(p)
         case .windObservation(let id): moveStation(\.winds, id, to: p)
         case .currentObservation(let id): moveStation(\.currents, id, to: p)
-        case .goTo: go(to: p)
         case .newTarget: addTarget(at: p)
         case .newSRU: addSRU(csp: p)
         case .newWindObservation: addObservation(.wind, at: p)
         case .newCurrentObservation: addObservation(.current, at: p)
-        case .wizardLKP:
-            wizard.lkp = p
-            showWizard = true
+        case .wizardLKP, .goTo: break   // handled above
         }
     }
 

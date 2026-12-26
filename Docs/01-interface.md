@@ -25,7 +25,7 @@ corner.
 
 | Section | Contents |
 |---|---|
-| **Case** | **Wizard**, **New Case / Scenario**, **Load Scenario**, **Save Scenario**. A save error, if any, shows in red below. |
+| **Case** | **Wizard**, **New Case / Scenario**, **Load Scenario**, **Save Scenario**, **Close Scenario**. A save error, if any, shows in red below. |
 | **Managers** | One row per manager, with the number of objects it holds. Tap a row to open that manager on the right; tap it again to close it. Only **Charts** and **Views** work with no scenario open. |
 | **Results** | **Model** in use, **Total POD (CANSARP)**, **POS planned (Monte Carlo)**, **POS of searches done**, and any warnings from the drift calculation. |
 | **Map Options** | What the map shows, and the **Base map**. See [Charts and map display](16-charts-and-map-display.md). |
@@ -82,7 +82,7 @@ recalculated straight away; there is no Apply button.
 | **Print Case** | PDF case report (see [Reports and notes](15-reports-and-notes.md#print-case)). |
 
 With a hardware keyboard, the **Case** menu (hold the Command key) offers **New Case…**
-(⌘N), **Load Scenario…** (⌘O), **Save Scenario** (⌘S), **Reload Scenario** and
+(⌘N), **Load Scenario…** (⌘O), **Save Scenario** (⌘S), **Reload Scenario**, **Close Scenario** and
 **Print Case…** (⌘P).
 
 ## Status bar

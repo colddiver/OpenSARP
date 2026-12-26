@@ -5,7 +5,7 @@ struct SearchesManagerView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let s = model.scenario!
+        let s = model.openScenario
         let targets = s.targets.filter { !$0.deactivated && !$0.reverseDrift }
         Form {
             if !s.settings.driftModel.usesMonteCarlo {
@@ -36,7 +36,7 @@ struct SearchesManagerView: View {
                             LabeledContent("Planned searches, if it is this", value: String(format: "POS %.0f %%", p * 100))
                         }
                         Stepper(value: Binding(get: { t.likelihood }, set: { v in
-                            if let i = model.scenario!.targets.firstIndex(where: { $0.id == t.id }) { model.scenario!.targets[i].likelihood = v }
+                            if let i = model.openScenario.targets.firstIndex(where: { $0.id == t.id }) { model.openScenario.targets[i].likelihood = v }
                         }), in: 0...10, step: 0.5) {
                             Text(String(format: "Relative likelihood %.1f", t.likelihood)).font(.caption)
                         }
@@ -105,7 +105,7 @@ struct PlannedSearchRow: View {
     var targets: [Target]
 
     var body: some View {
-        let s = model.scenario!
+        let s = model.openScenario
         let g = model.patternGeometry[sru.id]
         let start = sru.plannedStart(in: s)
         let hours = g.map { PatternEngine.trackLength($0.track) / max(0.1, Units.mps(knots: sru.speedKnots)) / 3600 } ?? 0
@@ -114,13 +114,13 @@ struct PlannedSearchRow: View {
                 .foregroundStyle(Color(uiColor: .named(sru.color)))
                 .font(.callout.weight(.semibold))
             ZuluDatePicker(title: "Search starts", date: Binding(get: { start }, set: { v in
-                if let i = model.scenario!.srus.firstIndex(where: { $0.id == sru.id }) { model.scenario!.srus[i].searchStart = v }
+                if let i = model.openScenario.srus.firstIndex(where: { $0.id == sru.id }) { model.openScenario.srus[i].searchStart = v }
             }))
             Text(String(format: "%.1f h on the pattern, ends %@", hours, start.addingTimeInterval(hours * 3600).zulu))
                 .font(.caption).foregroundStyle(.secondary)
             if let end = model.overlappingRecordedEnd(for: sru.id) {
                 Button("Start after the recorded search (\(end.zulu))") {
-                    if let i = model.scenario!.srus.firstIndex(where: { $0.id == sru.id }) { model.scenario!.srus[i].searchStart = end }
+                    if let i = model.openScenario.srus.firstIndex(where: { $0.id == sru.id }) { model.openScenario.srus[i].searchStart = end }
                 }
                 .font(.caption)
             } else if sru.searchStart == nil {
@@ -187,15 +187,15 @@ struct CompletedSearchRow: View {
         NumberField(title: "Sea state", value: b.seaStateFeet, unit: "ft", digits: 0)
         TextField("Notes", text: b.notes, axis: .vertical).lineLimit(1...4)
         Button("Delete search record", role: .destructive) {
-            model.scenario!.searches.removeAll { $0.id == c.id }
+            model.openScenario.searches.removeAll { $0.id == c.id }
             model.selectedSearchID = nil
         }
     }
 
     private var binding: Binding<CompletedSearch> {
-        Binding(get: { model.scenario!.searches.first { $0.id == c.id } ?? c },
+        Binding(get: { model.openScenario.searches.first { $0.id == c.id } ?? c },
                 set: { v in
-                    if let i = model.scenario!.searches.firstIndex(where: { $0.id == c.id }) { model.scenario!.searches[i] = v }
+                    if let i = model.openScenario.searches.firstIndex(where: { $0.id == c.id }) { model.openScenario.searches[i] = v }
                 })
     }
 }

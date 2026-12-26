@@ -79,8 +79,8 @@ struct ObservationManagerView: View {
                     let on = obs.count { $0.isActive }
                     DisclosureGroup {
                         Toggle("Use this buoy", isOn: Binding(get: { on > 0 }, set: { use in
-                            for i in model.scenario!.currents.indices where model.scenario!.currents[i].station == name {
-                                model.scenario!.currents[i].active = use ? nil : false
+                            for i in model.openScenario.currents.indices where model.openScenario.currents[i].station == name {
+                                model.openScenario.currents[i].active = use ? nil : false
                             }
                         }))
                         Button("Delete this buoy's currents", role: .destructive) { remove { $0.station == name } }
@@ -96,8 +96,8 @@ struct ObservationManagerView: View {
                                 }
                                 .foregroundStyle(o.isActive ? .primary : .secondary)
                                 Toggle("Use", isOn: Binding(get: { o.isActive }, set: { use in
-                                    if let i = model.scenario!.currents.firstIndex(where: { $0.id == o.id }) {
-                                        model.scenario!.currents[i].active = use ? nil : false
+                                    if let i = model.openScenario.currents.firstIndex(where: { $0.id == o.id }) {
+                                        model.openScenario.currents[i].active = use ? nil : false
                                     }
                                 })).labelsHidden()
                             }
@@ -240,8 +240,8 @@ struct ObservationManagerView: View {
             return
         }
         // Re-importing the same buoy replaces its earlier stations.
-        model.scenario!.currents.removeAll { $0.station == "SLDMB \(name)" }
-        model.scenario!.currents += obs
+        model.openScenario.currents.removeAll { $0.station == "SLDMB \(name)" }
+        model.openScenario.currents += obs
         message = "SLDMB \(name): \(obs.count) measured currents from \(fixes.count) fixes, \(fixes.first!.time.zulu) – \(fixes.last!.time.zulu)"
             + (skipped > 0 ? "; \(skipped) segments skipped (under a minute apart or over \(Int(SLDMB.maxSpeedKnots)) kn)." : ".")
     }
@@ -258,15 +258,15 @@ struct ObservationManagerView: View {
     }
 
     private func binding(_ i: Int) -> Binding<EnvObservation> {
-        Binding(get: { kind == .wind ? model.scenario!.winds[i] : model.scenario!.currents[i] },
-                set: { if kind == .wind { model.scenario!.winds[i] = $0 } else { model.scenario!.currents[i] = $0 } })
+        Binding(get: { kind == .wind ? model.openScenario.winds[i] : model.openScenario.currents[i] },
+                set: { if kind == .wind { model.openScenario.winds[i] = $0 } else { model.openScenario.currents[i] = $0 } })
     }
 
     private func add() {
         guard let s = model.scenario else { return }
         let pos = s.targets.first?.position ?? model.mapCentre
         let o = EnvObservation(station: EnvObservation.newStationName(among: list), position: pos, time: s.clock, speedKnots: kind == .wind ? 15 : 0.5, directionDeg: kind == .wind ? 270 : 90)
-        if kind == .wind { model.scenario!.winds.append(o) } else { model.scenario!.currents.append(o) }
+        if kind == .wind { model.openScenario.winds.append(o) } else { model.openScenario.currents.append(o) }
         model.selectedObservationID = o.id
     }
 
@@ -278,7 +278,7 @@ struct ObservationManagerView: View {
         var n = o
         n.id = UUID()
         n.time = max(last.addingTimeInterval(3600), s.clock)
-        if kind == .wind { model.scenario!.winds.append(n) } else { model.scenario!.currents.append(n) }
+        if kind == .wind { model.openScenario.winds.append(n) } else { model.openScenario.currents.append(n) }
         model.selectedObservationID = n.id
     }
 
@@ -292,11 +292,11 @@ struct ObservationManagerView: View {
         func apply(_ list: inout [EnvObservation]) {
             for i in list.indices where !list[i].isOpenData { change(&list[i]) }
         }
-        if kind == .wind { apply(&model.scenario!.winds) } else { apply(&model.scenario!.currents) }
+        if kind == .wind { apply(&model.openScenario.winds) } else { apply(&model.openScenario.currents) }
     }
 
     private func remove(_ f: (EnvObservation) -> Bool) {
-        if kind == .wind { model.scenario!.winds.removeAll(where: f) } else { model.scenario!.currents.removeAll(where: f) }
+        if kind == .wind { model.openScenario.winds.removeAll(where: f) } else { model.openScenario.currents.removeAll(where: f) }
     }
 
     private func fetch(both: Bool) async {
@@ -317,8 +317,10 @@ struct ObservationManagerView: View {
         do {
             let obs = kind == .wind ? try await OpenDataSource.fetchWind(r, model: windModel)
                 : try await OpenDataSource.fetchCurrents(r, removeWaveDrift: currentSource.removesWaveDrift)
+            // Closed, or another scenario opened, while the data was downloading.
+            guard model.scenario?.id == s.id else { return }
             if replace { remove { $0.isOpenData } }
-            if kind == .wind { model.scenario!.winds += obs } else { model.scenario!.currents += obs }
+            if kind == .wind { model.openScenario.winds += obs } else { model.openScenario.currents += obs }
             let stations = Set(obs.map(\.station)).count
             message = obs.isEmpty ? "No data returned (points may be over land or outside the model period)."
                 : "Loaded \(obs.count) hourly values at \(stations) points, \(r.start.zulu) – \(r.end.zulu)."
@@ -352,20 +354,20 @@ struct MarkersManagerView: View {
                     }
                     .foregroundStyle(.primary)
                 }
-                .onDelete { model.scenario!.markers.remove(atOffsets: $0) }
+                .onDelete { model.openScenario.markers.remove(atOffsets: $0) }
                 HStack {
                     Button("New at map centre") { model.addMarker(at: model.mapCentre) }
                     Spacer()
                     Button("Place on map") { model.tool = .pick(.newMarker) }
                     Spacer()
                     Button("Delete", role: .destructive) {
-                        model.scenario!.markers.removeAll { $0.id == model.selectedMarkerID }
+                        model.openScenario.markers.removeAll { $0.id == model.selectedMarkerID }
                     }.disabled(model.selectedMarkerID == nil)
                 }
                 .buttonStyle(.borderless)
             }
             if let id = model.selectedMarkerID, let i = markers.firstIndex(where: { $0.id == id }) {
-                let b = Binding(get: { model.scenario!.markers[i] }, set: { model.scenario!.markers[i] = $0 })
+                let b = Binding(get: { model.openScenario.markers[i] }, set: { model.openScenario.markers[i] = $0 })
                 Section("Marker details") {
                     TextField("ID (1–8 characters)", text: Binding(get: { b.wrappedValue.label }, set: { b.wrappedValue.label = String($0.prefix(8)) }))
                     Picker("Symbol", selection: b.symbol) {
@@ -373,7 +375,7 @@ struct MarkersManagerView: View {
                     }
                     ColorChoice(name: b.color)
                     PositionField(title: "Position", point: b.position, pick: .marker(id))
-                    Toggle("Time", isOn: Binding(get: { b.wrappedValue.time != nil }, set: { b.wrappedValue.time = $0 ? model.scenario!.clock : nil }))
+                    Toggle("Time", isOn: Binding(get: { b.wrappedValue.time != nil }, set: { b.wrappedValue.time = $0 ? model.openScenario.clock : nil }))
                     if b.wrappedValue.time != nil {
                         ZuluDatePicker(title: "Marker time", date: Binding(get: { b.wrappedValue.time ?? Date() }, set: { b.wrappedValue.time = $0 }))
                     }
@@ -405,10 +407,10 @@ struct PolygonManagerView: View {
                         Text(CoordFormat.point(pts[i])).monospacedDigit()
                     }
                 }
-                .onDelete { model.scenario!.searchPolygon.remove(atOffsets: $0) }
-                .onMove { model.scenario!.searchPolygon.move(fromOffsets: $0, toOffset: $1) }
+                .onDelete { model.openScenario.searchPolygon.remove(atOffsets: $0) }
+                .onMove { model.openScenario.searchPolygon.move(fromOffsets: $0, toOffset: $1) }
                 if !pts.isEmpty {
-                    Button("Clear polygon", role: .destructive) { model.scenario!.searchPolygon = [] }
+                    Button("Clear polygon", role: .destructive) { model.openScenario.searchPolygon = [] }
                 }
             } header: { Text("Search polygon") } footer: {
                 Text("Drag a point on the map to move it; swipe a row to delete it. The polygon defines the search area for Total POD.")
@@ -425,7 +427,7 @@ struct PolygonManagerView: View {
                 Button("Box around datum circles") { boxAroundDatums() }
                 Button("Monte Carlo convex hull") {
                     let all = model.monteCarloFrames.values.flatMap(\.positions)
-                    model.scenario!.searchPolygon = ParticleStats.convexHull(all)
+                    model.openScenario.searchPolygon = ParticleStats.convexHull(all)
                 }
                 .disabled(model.monteCarloFrames.isEmpty)
             }
@@ -446,7 +448,7 @@ struct PolygonManagerView: View {
         }
         guard let minLat = pts.map(\.lat).min(), let maxLat = pts.map(\.lat).max(),
               let minLon = pts.map(\.lon).min(), let maxLon = pts.map(\.lon).max() else { return }
-        model.scenario!.searchPolygon = [GeoPoint(lat: maxLat, lon: minLon), GeoPoint(lat: maxLat, lon: maxLon),
+        model.openScenario.searchPolygon = [GeoPoint(lat: maxLat, lon: minLon), GeoPoint(lat: maxLat, lon: maxLon),
                                          GeoPoint(lat: minLat, lon: maxLon), GeoPoint(lat: minLat, lon: minLon)]
     }
 }
@@ -460,7 +462,7 @@ struct WaypointsManagerView: View {
 
     var body: some View {
         let wp = model.scenario?.waypoints ?? Waypoints()
-        let b = Binding(get: { model.scenario!.waypoints }, set: { model.scenario!.waypoints = $0 })
+        let b = Binding(get: { model.openScenario.waypoints }, set: { model.openScenario.waypoints = $0 })
         Form {
             Section {
                 Button(model.tool == .pick(.waypoints) ? "Stop adding waypoints" : "Add waypoints on map") {
@@ -470,7 +472,7 @@ struct WaypointsManagerView: View {
                 ForEach(wp.points.indices, id: \.self) { i in
                     VStack(alignment: .leading) {
                         PositionField(title: "WP\(i + 1)", point: Binding(get: { wp.points[i] }, set: { v in
-                            if i < model.scenario!.waypoints.points.count { model.scenario!.waypoints.points[i] = v }
+                            if i < model.openScenario.waypoints.points.count { model.openScenario.waypoints.points[i] = v }
                         }))
                         if let t = times[safe: i] { Text(t.zulu).font(.caption).foregroundStyle(.secondary) }
                     }
@@ -479,29 +481,29 @@ struct WaypointsManagerView: View {
                             // CANSARP's Insert Node: a new waypoint halfway along the leg before this one.
                             Button { insertWaypoint(before: i) } label: { Label("Insert waypoint before", systemImage: "plus") }
                         }
-                        Button(role: .destructive) { model.scenario!.waypoints.points.remove(at: i) } label: { Label("Delete waypoint", systemImage: "trash") }
+                        Button(role: .destructive) { model.openScenario.waypoints.points.remove(at: i) } label: { Label("Delete waypoint", systemImage: "trash") }
                     }
                 }
-                .onDelete { model.scenario!.waypoints.points.remove(atOffsets: $0) }
-                .onMove { model.scenario!.waypoints.points.move(fromOffsets: $0, toOffset: $1) }
-                if !wp.points.isEmpty { Button("Clear trackline", role: .destructive) { model.scenario!.waypoints.points = [] } }
+                .onDelete { model.openScenario.waypoints.points.remove(atOffsets: $0) }
+                .onMove { model.openScenario.waypoints.points.move(fromOffsets: $0, toOffset: $1) }
+                if !wp.points.isEmpty { Button("Clear trackline", role: .destructive) { model.openScenario.waypoints.points = [] } }
                 Toggle("Show waypoint labels", isOn: b.showLabels)
             } header: { Text("Trackline") } footer: {
                 Text("Type a waypoint's position or drag its pin. Touch and hold a waypoint in the list to insert one before it or delete it.")
             }
 
             Section {
-                Picker("Timing", selection: Binding(get: { wp.byTime ?? false }, set: { model.scenario!.waypoints.byTime = $0 })) {
+                Picker("Timing", selection: Binding(get: { wp.byTime ?? false }, set: { model.openScenario.waypoints.byTime = $0 })) {
                     Text("By speed").tag(false)
                     Text("By time").tag(true)
                 }
                 .pickerStyle(.segmented)
-                let start = wp.startTime ?? model.scenario!.clock
-                ZuluDatePicker(title: "Time at WP1", date: Binding(get: { start }, set: { model.scenario!.waypoints.startTime = $0 }))
+                let start = wp.startTime ?? model.openScenario.clock
+                ZuluDatePicker(title: "Time at WP1", date: Binding(get: { start }, set: { model.openScenario.waypoints.startTime = $0 }))
                 if wp.byTime == true {
                     ZuluDatePicker(title: "Time at WP\(max(1, wp.points.count))",
                                    date: Binding(get: { wp.endTime ?? start.addingTimeInterval(3600 * 6) },
-                                                 set: { model.scenario!.waypoints.endTime = $0 }))
+                                                 set: { model.openScenario.waypoints.endTime = $0 }))
                     if let v = wp.speed(start: start) {
                         LabeledContent("Target speed", value: String(format: "%.1f kn", v / Units.mps(knots: 1)))
                     } else if wp.points.count > 1 {
@@ -517,13 +519,13 @@ struct WaypointsManagerView: View {
             }
 
             Section {
-                NumberField(title: "Fix error", value: Binding(get: { wp.fixErrorNM ?? 0.1 }, set: { model.scenario!.waypoints.fixErrorNM = $0 }), unit: "NM")
-                NumberField(title: "DR error", value: Binding(get: { wp.drErrorNM ?? 0 }, set: { model.scenario!.waypoints.drErrorNM = $0 }), unit: "NM")
-                Picker("DR error growth", selection: Binding(get: { wp.drGrowth ?? .fixed }, set: { model.scenario!.waypoints.drGrowth = $0 })) {
+                NumberField(title: "Fix error", value: Binding(get: { wp.fixErrorNM ?? 0.1 }, set: { model.openScenario.waypoints.fixErrorNM = $0 }), unit: "NM")
+                NumberField(title: "DR error", value: Binding(get: { wp.drErrorNM ?? 0 }, set: { model.openScenario.waypoints.drErrorNM = $0 }), unit: "NM")
+                Picker("DR error growth", selection: Binding(get: { wp.drGrowth ?? .fixed }, set: { model.openScenario.waypoints.drGrowth = $0 })) {
                     ForEach(DRGrowth.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
                 if (wp.drGrowth ?? .fixed) != .fixed {
-                    Picker("Craft", selection: Binding(get: { wp.drCraft ?? 0 }, set: { model.scenario!.waypoints.drCraft = $0 })) {
+                    Picker("Craft", selection: Binding(get: { wp.drCraft ?? 0 }, set: { model.openScenario.waypoints.drCraft = $0 })) {
                         ForEach(Catalog.drErrorPercent.indices, id: \.self) { i in
                             Text("\(Catalog.drErrorPercent[i].name) (\(Int(Catalog.drErrorPercent[i].percent)) %)").tag(i)
                         }
@@ -545,10 +547,10 @@ struct WaypointsManagerView: View {
                 let deployed = model.scenario?.targets.count { $0.fromTrackline == true } ?? 0
                 Button(deployed > 0 ? "Redeploy Targets" : "Deploy Targets") { deploy() }
                     .disabled(wp.points.count < 1 || (undrogued.isEmpty && drogued.isEmpty)
-                              || (wp.points.count > 1 && wp.speed(start: wp.startTime ?? model.scenario!.clock) == nil))
+                              || (wp.points.count > 1 && wp.speed(start: wp.startTime ?? model.openScenario.clock) == nil))
                 if deployed > 0 {
                     Button("Clear \(deployed) deployed targets", role: .destructive) {
-                        model.scenario!.targets.removeAll { $0.fromTrackline == true }
+                        model.openScenario.targets.removeAll { $0.fromTrackline == true }
                     }
                 }
             } header: { Text("Deploying targets") } footer: {
@@ -568,7 +570,7 @@ struct WaypointsManagerView: View {
     private func insertWaypoint(before i: Int) {
         guard let pts = model.scenario?.waypoints.points, i > 0, i < pts.count else { return }
         let a = pts[i - 1], b = pts[i]
-        model.scenario!.waypoints.points.insert(a.moved(bearing: a.bearing(to: b), distance: a.distance(to: b) / 2), at: i)
+        model.openScenario.waypoints.points.insert(a.moved(bearing: a.bearing(to: b), distance: a.distance(to: b) / 2), at: i)
     }
 
     private func waypointTimes(_ wp: Waypoints) -> [Date] {
@@ -629,8 +631,8 @@ struct WaypointsManagerView: View {
                 }
             }
         }
-        model.scenario!.targets.removeAll { $0.fromTrackline == true }
-        model.scenario!.targets += new
+        model.openScenario.targets.removeAll { $0.fromTrackline == true }
+        model.openScenario.targets += new
         model.manager = .targets
     }
 }
@@ -645,8 +647,8 @@ struct ScenarioSettingsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let s = Binding(get: { model.scenario!.settings }, set: { model.scenario!.settings = $0 })
-        let sc = Binding(get: { model.scenario! }, set: { model.scenario = $0 })
+        let s = Binding(get: { model.openScenario.settings }, set: { model.openScenario.settings = $0 })
+        let sc = Binding(get: { model.openScenario }, set: { model.openScenario = $0 })
         Form {
             Section("Scenario") {
                 LabeledContent("Case", value: sc.wrappedValue.caseName)
@@ -713,8 +715,8 @@ struct MonteCarloSettingsView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let s = Binding(get: { model.scenario!.settings }, set: { model.scenario!.settings = $0 })
-        let mc = Binding(get: { model.scenario!.settings.monteCarlo }, set: { model.scenario!.settings.monteCarlo = $0 })
+        let s = Binding(get: { model.openScenario.settings }, set: { model.openScenario.settings = $0 })
+        let mc = Binding(get: { model.openScenario.settings.monteCarlo }, set: { model.openScenario.settings.monteCarlo = $0 })
         Form {
             Section {
                 Picker("Drift model", selection: s.driftModel) {
@@ -803,7 +805,7 @@ struct ChartsManagerView: View {
             Section {
                 Toggle("CHS ENC chart display (online)", isOn: $model.options.showCHSOnline)
             } footer: {
-                Text("The Canadian Hydrographic Service's ENC Maritime Chart Service renders Canadian vector charts with S-52 symbology. Requires a network connection; Canadian waters only. Not for navigation. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).")
+                Text(LocalizedStringKey("The Canadian Hydrographic Service's ENC Maritime Chart Service renders Canadian vector charts with S-52 symbology. Requires a network connection; Canadian waters only. " + Attribution.chs))
             }
             Section {
                 LabeledContent("Cached online chart tiles") {

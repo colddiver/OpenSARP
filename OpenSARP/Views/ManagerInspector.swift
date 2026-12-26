@@ -71,7 +71,7 @@ struct TargetManagerView: View {
                     }
                     .foregroundStyle(.primary)
                 }
-                .onDelete { idx in model.scenario!.targets.remove(atOffsets: idx) }
+                .onDelete { idx in model.openScenario.targets.remove(atOffsets: idx) }
                 HStack {
                     Menu("New") {
                         Button { model.tool = .pick(.newTarget) } label: { Label("Tap LKP on map", systemImage: "hand.tap") }
@@ -81,7 +81,7 @@ struct TargetManagerView: View {
                     Button("Duplicate") { addTarget(copy: true) }.disabled(model.selectedTargetID == nil)
                     Spacer()
                     Button("Delete", role: .destructive) {
-                        model.scenario!.targets.removeAll { $0.id == model.selectedTargetID }
+                        model.openScenario.targets.removeAll { $0.id == model.selectedTargetID }
                         model.selectedTargetID = nil
                     }.disabled(model.selectedTargetID == nil)
                 }
@@ -107,7 +107,7 @@ struct TargetManagerView: View {
             t = Target(type: 0, position: model.mapCentre, time: s.clock,
                        color: Catalog.palette[s.targets.count % 8])
         }
-        model.scenario!.targets.append(t)
+        model.openScenario.targets.append(t)
         model.selectedTargetID = t.id
     }
 }
@@ -220,7 +220,7 @@ struct TargetDetail: View {
                         model.tool = .pick(.targetReleaseEnd(t.wrappedValue.id))
                     }
                     Button("Seed in the search polygon (area)") {
-                        t.wrappedValue.seedArea = model.scenario!.searchPolygon
+                        t.wrappedValue.seedArea = model.openScenario.searchPolygon
                     }
                     .disabled((model.scenario?.searchPolygon.count ?? 0) < 3)
                 }
@@ -245,7 +245,7 @@ Text("Coefficients from the USCG leeway taxonomy as distributed with MET Norway'
                 let dist = t.wrappedValue.position.rhumb(to: datum)
                 LabeledContent("Drift", value: String(format: "%03.0f°T  %.2f NM", dist.bearing, Units.nm(dist.distance)))
                 Button("Add datum marker") {
-                    model.scenario!.markers.append(Marker(label: "DATUM", symbol: "smallcircle.filled.circle", color: t.wrappedValue.color, position: datum, time: s.datumTime))
+                    model.openScenario.markers.append(Marker(label: "DATUM", symbol: "smallcircle.filled.circle", color: t.wrappedValue.color, position: datum, time: s.datumTime))
                 }
             }
         }
@@ -256,13 +256,13 @@ Text("Coefficients from the USCG leeway taxonomy as distributed with MET Norway'
                     ? "\(mc.positions.count) (\(mc.stranded) aground)" : "\(mc.positions.count)")
                 LabeledContent("Centroid", value: CoordFormat.point(c))
                 LabeledContent("Hull area", value: String(format: "%.1f NM²", PODCalculator.areaNM2(mc.hull)))
-                Button("Use hull as search polygon") { model.scenario!.searchPolygon = mc.hull }
+                Button("Use hull as search polygon") { model.openScenario.searchPolygon = mc.hull }
             }
         }
     }
 
     private var binding: Binding<Target> {
         Binding(get: { model.scenario?.targets.first { $0.id == id } ?? fallback },
-                set: { v in if let i = model.scenario?.targets.firstIndex(where: { $0.id == id }) { model.scenario!.targets[i] = v } })
+                set: { v in if let i = model.scenario?.targets.firstIndex(where: { $0.id == id }) { model.openScenario.targets[i] = v } })
     }
 }

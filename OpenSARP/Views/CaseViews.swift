@@ -112,6 +112,7 @@ struct NewCaseView: View {
                 }
                 Section {
                     TextField("Scenario name", text: $scenarioName)
+                    if nameTaken { NameTakenLabel(scenarioName: scenarioName) }
                     if model.scenario != nil { Toggle("Copy targets, SRUs and data from the current scenario", isOn: $copyCurrent) }
                     Toggle("Training exercise", isOn: $training)
                 }
@@ -121,7 +122,7 @@ struct NewCaseView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
-                        let c = newScenarioInCurrentCase ? model.scenario!.caseName : caseName
+                        let c = newScenarioInCurrentCase ? model.openScenario.caseName : caseName
                         model.newScenario(caseName: c, scenarioName: scenarioName, training: training, copyCurrent: copyCurrent)
                         dismiss()
                     }
@@ -133,7 +134,16 @@ struct NewCaseView: View {
 
     private var nameTaken: Bool {
         let c = newScenarioInCurrentCase ? (model.scenario?.caseName ?? "") : caseName
-        return CaseStore.list().contains { $0.caseName.hasSuffix(c) && $0.scenarioName == scenarioName && !c.isEmpty }
+        return !c.isEmpty && !scenarioName.isEmpty && AppModel.isNameTaken(caseName: c, scenarioName: scenarioName)
+    }
+}
+
+/// Why a new case can't be created: it would overwrite a saved scenario.
+struct NameTakenLabel: View {
+    var scenarioName: String
+    var body: some View {
+        Label("This case already has a scenario named \"\(scenarioName)\". Choose another name.", systemImage: "exclamationmark.triangle")
+            .font(.caption).foregroundStyle(.red)
     }
 }
 
@@ -191,7 +201,13 @@ struct WizardView: View {
                 case 0:
                     Section("1 · Case") {
                         TextField("Case name", text: w.caseName)
+                        if nameTaken { NameTakenLabel(scenarioName: "Scenario 1") }
                         Text("A new case with scenario \"Scenario 1\" will be created.").font(.caption).foregroundStyle(.secondary)
+                        if let s = model.scenario {
+                            Text("The open scenario (\(s.displayName)) will be saved and closed when you tap Next.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            if let e = model.lastSaveError { Text(e).font(.caption).foregroundStyle(.red) }
+                        }
                     }
                 case 1:
                     Section("2 · Search object") {
@@ -235,7 +251,12 @@ struct WizardView: View {
                 ToolbarItemGroup(placement: .confirmationAction) {
                     if model.wizard.step > 0 { Button("Back") { model.wizard.step -= 1 } }
                     if model.wizard.step < 3 {
-                        Button("Next") { model.wizard.step += 1 }.disabled(model.wizard.step == 0 && model.wizard.caseName.isEmpty)
+                        Button("Next") {
+                            // Close the open scenario now, so that it is not on the map while the LKP is picked.
+                            if model.wizard.step == 0, !model.closeScenario() { return }
+                            model.wizard.step += 1
+                        }
+                        .disabled(model.wizard.step == 0 && (model.wizard.caseName.isEmpty || nameTaken))
                     } else {
                         Button("Finish") { Task { await finish() } }.disabled(working)
                     }
@@ -250,28 +271,35 @@ struct WizardView: View {
         }
     }
 
+    private var nameTaken: Bool {
+        !model.wizard.caseName.isEmpty && AppModel.isNameTaken(caseName: model.wizard.caseName, scenarioName: "Scenario 1")
+    }
+
     private func finish() async {
         working = true
         defer { working = false }
         let w = model.wizard
         let (caseName, targetType, lkp, lkpTime, drogued, fixError, fetchEnv) = (w.caseName, w.targetType, w.lkp, w.lkpTime, w.drogued, w.fixError, w.fetchEnv)
         let (sruType, sruSpeed, endurance, pattern) = (w.sruType, w.sruSpeed, w.endurance, w.pattern)
-        model.newScenario(caseName: caseName, scenarioName: "Scenario 1", training: false, copyCurrent: false)
+        guard model.newScenario(caseName: caseName, scenarioName: "Scenario 1", training: false, copyCurrent: false) else { return }
+        let id = model.scenario?.id
         model.setClockToNow()
         var t = Target(type: targetType, position: lkp, time: lkpTime)
         t.drogued = drogued
         t.applyDefaultLeeway()
         t.fixErrorNM = fixError
-        model.scenario!.targets = [t]
+        model.openScenario.targets = [t]
         model.selectedTargetID = t.id
         if fetchEnv {
             _ = try? await model.fetchOpenData(wind: .gem, currents: .ciopsEast)
         }
+        // The wizard can be cancelled, and the scenario closed, during the download.
+        guard model.scenario?.id == id else { return }
         let datum = model.scenario.flatMap { model.drift[t.id]?.datum(at: $0.datumTime) } ?? lkp
         let sru = SRU(name: "SRU-1", sruType: sruType, searchTarget: targetType, speedKnots: sruSpeed,
                       enduranceHours: endurance, safetyFactor: Catalog.defaultCorrectionFactor(sruType: sruType),
                       pattern: SearchPattern(type: pattern, csp: datum))
-        model.scenario!.srus = [sru]
+        model.openScenario.srus = [sru]
         model.centerOnTargets()
         model.save()
         model.wizard = WizardDraft()

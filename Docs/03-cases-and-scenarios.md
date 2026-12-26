@@ -68,10 +68,11 @@ the **Load Scenario** sheet or on the empty manager panel, or ⌘N on a keyboard
    - **Training exercise**: marks the scenario as training. Training cases have a
      mortarboard icon, can be hidden in the **Load Scenario** list, and the case report is
      headed "(TRAINING)".
-5. Tap **Create**. The new scenario is saved and opened.
+5. Tap **Create**. The open scenario, if any, is saved and closed; the new one is saved and
+   opened.
 
 **Create** stays unavailable while a name is missing or while the case already holds a
-scenario with that name.
+scenario with that name (a message says so).
 
 A new scenario's clock is set to the time it was created (to the minute). Set it to the
 LKP time before adding search objects (see
@@ -88,6 +89,13 @@ Open the **Load Scenario** sheet with **Load Scenario** in the sidebar or ⌘O.
 
 Opening another scenario does not ask to save the one that was open; it has already been
 saved automatically (see below).
+
+## Closing a scenario
+
+Tap **Close Scenario** in the sidebar (or in the **Case** keyboard menu). The scenario is
+saved, then closed: the map is empty until you create or load another. The app then starts
+with no scenario open. You don't need to close a scenario before loading or creating
+another: the new one takes its place.
 
 ## Saving
 

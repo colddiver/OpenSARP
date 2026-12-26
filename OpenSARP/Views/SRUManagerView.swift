@@ -25,7 +25,7 @@ struct SRUManagerView: View {
                     }
                     .foregroundStyle(.primary)
                 }
-                .onDelete { model.scenario!.srus.remove(atOffsets: $0) }
+                .onDelete { model.openScenario.srus.remove(atOffsets: $0) }
                 HStack {
                     Menu("New") {
                         Button { model.tool = .pick(.newSRU) } label: { Label("Tap CSP on map", systemImage: "hand.tap") }
@@ -35,7 +35,7 @@ struct SRUManagerView: View {
                     Button("Duplicate") { add(copy: true) }.disabled(model.selectedSRUID == nil)
                     Spacer()
                     Button("Delete", role: .destructive) {
-                        model.scenario!.srus.removeAll { $0.id == model.selectedSRUID }
+                        model.openScenario.srus.removeAll { $0.id == model.selectedSRUID }
                         model.selectedSRUID = nil
                     }.disabled(model.selectedSRUID == nil)
                 }
@@ -62,7 +62,7 @@ struct SRUManagerView: View {
         sru.id = UUID()
         sru.name = src.name + "-2"
         sru.color = Catalog.nextColour(after: s.srus.map(\.color))
-        model.scenario!.srus.append(sru)
+        model.openScenario.srus.append(sru)
         model.selectedSRUID = sru.id
     }
 }
@@ -78,7 +78,7 @@ struct SRUDetail: View {
     var body: some View {
         let s = binding
         let sru = s.wrappedValue
-        let settings = model.scenario!.settings
+        let settings = model.openScenario.settings
         let (fw, fv) = PatternEngine.corrections(sru, settings: settings)
         let uncorrected = Catalog.uncorrectedSweep(visibilityNM: settings.visibilityNM, sruType: sru.sruType, target: sru.searchTarget)
         let sweep = model.sweeps[sru.id] ?? 0
@@ -230,7 +230,7 @@ struct SRUDetail: View {
         } header: { Text("Search pattern") }
 
         Section {
-            ZuluDatePicker(title: "Search starts", date: Binding(get: { sru.plannedStart(in: model.scenario!) },
+            ZuluDatePicker(title: "Search starts", date: Binding(get: { sru.plannedStart(in: model.openScenario) },
                                                                  set: { s.wrappedValue.searchStart = $0 }))
             if let end = model.overlappingRecordedEnd(for: sru.id) {
                 Button("Start after the recorded search (\(end.zulu))") { s.wrappedValue.searchStart = end }
@@ -263,7 +263,7 @@ struct SRUDetail: View {
     private func patternSizeFields(_ s: Binding<SRU>) -> some View {
         let sru = s.wrappedValue
         let auto = sru.pattern.autoSize
-        let p = auto ? PatternEngine.autoSized(sru, settings: model.scenario!.settings) : sru.pattern
+        let p = auto ? PatternEngine.autoSized(sru, settings: model.openScenario.settings) : sru.pattern
         let nmBinding: (WritableKeyPath<SearchPattern, Double>) -> Binding<Double> = { kp in
             Binding(get: { Units.nm(p[keyPath: kp]) }, set: {
                 var np = p
@@ -403,6 +403,6 @@ struct SRUDetail: View {
 
     private var binding: Binding<SRU> {
         Binding(get: { model.scenario?.srus.first { $0.id == id } ?? fallback },
-                set: { v in if let i = model.scenario?.srus.firstIndex(where: { $0.id == id }) { model.scenario!.srus[i] = v } })
+                set: { v in if let i = model.scenario?.srus.firstIndex(where: { $0.id == id }) { model.openScenario.srus[i] = v } })
     }
 }
